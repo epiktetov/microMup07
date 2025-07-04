@@ -1,5 +1,5 @@
 /*------------------------------------------------------+----------------------
-// МикроМир07           Qt-based File System            | (c) Epi MG, 2007-2018
+// МикроМир07           Qt-based File System            | (c) Epi MG, 2007-2025
 //------------------------------------------------------+--------------------*/
 #ifndef QFS_H_INCLUDED
 #define QFS_H_INCLUDED
@@ -51,9 +51,9 @@ bool QfsRename(qfile *file, QString new_name);
 #define FO_WRITE 1 /* Write only         */
 #define FO_NEW   2 /* New file for write */
 
-bool QfsSameAs(QString fullName, QString loadFilt, qfile *file);
 bool QfsExists(QString fullName);
 bool QfsIsUpToDate (qfile *file);   
+void QfsMkOutdated (qfile *file);
 void QfsUpdateInfo (qfile *file);
 void QfsChDir      (qfile *file);     /* change current dir to file location */
 /*---------------------------------------------------------------------------*/

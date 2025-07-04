@@ -1,5 +1,5 @@
 //------------------------------------------------------+----------------------
-// МикроМир07           Text & Window Manager           | (c) Epi MG, 2004-2020
+// МикроМир07           Text & Window Manager           | (c) Epi MG, 2004-2025
 //------------------------------------------------------+----------------------
 #ifndef TWM_H_INCLUDED  /* Old "nm.h" (c) Attic 1989-90, (c) EpiMG 1998-2001 */
 #define TWM_H_INCLUDED  /* old "wd.h" (c) Attic 1989, then (c) EpiMG 1996,98 */
@@ -37,20 +37,21 @@ struct txt_tag
   wnd  *txwndptr;           /* Список окон, наложенных на текст              */
   short txlructr;           /* Счетчик для алгоритма выталкивания            */
   short txstat;             /* Биты слова-состояния текста:                  */
-#define TS_BUSY     0x01    /* - слот занят                                  */
-#define TS_CHANGED  0x02    /* - файл изменялся                              */
-#define TS_DIRLST   0x04    /* - это список файлов (временный индекс)        */
-#define TS_WND      0x08    /* - есть хотя бы одно окно                      */
-#define TS_FILE     0x10    /* - файл в памяти                               */
-#define TS_UNDO     0x20    /* - откатка файла в памяти                      */
-#define TS_DqSWAP  0x1FF    /* - биты используются для чистки в tmswap |     */
-#define TS_PERM     0x40    /* - файл постоянно резидентен в памяти    |dq.c */
-#define TS_SAVERR   0x80    /* - в процессе сохранения возникла ошибка |     */
-#define TS_PSEUDO  0x100    /* - corresponding file is not real file         */
-#define TS_RDONLY  0x200    /* - force read-only (for help, dirlist etc)     */
-#define TS_NEW     0x400    /* - новый файл - записывать по FO_NEW           */
-#define TS_MCD     0x800    /* - this file == micros.dir                     */
-#define TS_GITLOG 0x1000    /* - this file == git/Hg log (or blame/annotate) */
+#define TS_BUSY   0x1000    /* - слот занят                                  */
+#define TS_FILE   0x2000    /* - файл в памяти                               */
+#define TS_UNDO   0x4000    /* - откатка файла в памяти                      */
+#define TS_CHANGED 0x001    /* - файл изменялся                              */
+#define TS_WND     0x800    /* - есть хотя бы одно окно                      */
+#define TS_DIRLST  0x400    /* - это список файлов (временный индекс)        */
+#define TS_DqSWAP 0xFF01    /* - биты используются для чистки в tmswap |     */
+#define TS_PERM    0x200    /* - файл постоянно резидентен в памяти    |dq.c */
+#define TS_SAVERR  0x100    /* - в процессе сохранения возникла ошибка |     */
+#define TS_RDONLY   0x04    /* - force read-only (for help, dirlist etc)     */
+#define TS_NEW      0x02    /* - новый файл - записывать по FO_NEW           */
+#define TS_PSEUDO   0x40    /* - corresponding file is not real file         */
+#define TS_MCD      0x10    /* - this file == micros.dir                     */
+#define TS_GITLOG   0x20    /* - this file == git/Hg log (or blame/annotate) */
+//yet unused bits 0x0088
   short vp_ctx, vp_wtx;     /* Позиция курсора в тексте (cursor-in-text-x/y) */
   long  vp_cty, vp_wty;     /* и окна (win-in-text) дла посл. активного окна */
   struct txt_tag *txnext;

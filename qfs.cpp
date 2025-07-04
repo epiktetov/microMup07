@@ -1,5 +1,5 @@
 //------------------------------------------------------+----------------------
-// МикроМир07           Qt-based File System            | (c) Epi MG, 2007-2020
+// МикроМир07           Qt-based File System            | (c) Epi MG, 2007-2025
 //------------------------------------------------------+----------------------
 #include <QString>
 #include "mic.h"
@@ -177,20 +177,20 @@ bool QfsIsUpToDate (qfile *file)  /* check if file is up-to-date and refresh */
   file->size = Qi.size();
   file->updated = Qi.lastModified();     return false;
 }
+void QfsMkOutdated(qfile *file) // make it "outdated" (used to allow reloading
+{                               //                    truncated files and such)
+  file->updated = file->updated.addSecs(-1);
+}
 void QfsUpdateInfo(qfile *file) /*- - - - - - - - - - - - - - - - - - - - - -*/
 {                                 
   QFileInfo Qi(file->full_name); file->size = Qi.size();
                                  file->updated = Qi.lastModified();
                                  file->writable = QfsIsWritable(Qi);
 }
-bool QfsSameAs(QString name, QString filt, qfile *qf)
-{
-  return (name.compare(qf->full_name, QfsIGNORE_CASE) == 0 && filt == qf->lf);
-}
 void QfsChDir (qfile  *file) { QDir::setCurrent(file->path);           }
 bool QfsExists(QString name) { QFileInfo Qi(name); return Qi.exists(); }
 /*---------------------------------------------------------------------------*/
-QString QfsShorten (QString name_to_shorten)
+static QString QfsShorten (QString& name_to_shorten)
 {
   QStringList dirs = name_to_shorten.split('/'); QString name, part;
   QStringListIterator it(dirs);     it.toBack();

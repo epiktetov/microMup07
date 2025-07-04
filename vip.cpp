@@ -1,5 +1,5 @@
 //------------------------------------------------------+----------------------
-// МикроМир07 ViewPort (interface Qt/C++ • legacy code) | (c) Epi MG, 2006-2023
+// МикроМир07 ViewPort (interface Qt/C++ • legacy code) | (c) Epi MG, 2006-2025
 //------------------------------------------------------+----------------------
 #include <QApplication>
 #include <QPainter>
@@ -583,10 +583,14 @@ void vipError (QString msg)
 {
   QMessageBox::warning(NULL, QString("µMup07 error"), msg);
 }
-void vipFileTooBigError (qfile *f, long size)
+void vipFileTooBigError (qfile *f, long size, txt *t)
 {
-  vipError(QString("File %1 is too big (size: %2), truncated")
-                         .arg(QfsShortName(f)).arg(size));
+  QString diag = QString("File %1 is too big (size: %2), truncated")
+                                    .arg(QfsShortName(f)).arg(size);
+  t->txmarkx[1] = 0;
+  t->txmarky[1] = 0;
+  t->txmarkt[1] = txMarkT   [TXT_MARK_ERR];
+  t->txmarks[1] = xstrndup(diag.uStr(),-1);
 }
 void vipErrEvent (int /*E_code*/)
 {

@@ -244,7 +244,8 @@ txt *tmDesc (QString filename, bool needUndo, txt *referer)
   txt *t;
   for (t = texts; t; t = t->txnext) {
     if ((t->txstat & TS_BUSY) && t->file
-                              && QfsSameAs(filename, ld_filt, t->file)) {
+                              && t->file->full_name == filename
+                              && t->file->lf        == ld_filt) {
       QfsClear(fd);
       checkfile(t); return t; // found existing text
   } }
@@ -273,36 +274,6 @@ static void check_MCD (txt *t) // TODO: check file contents instead
                          t->txrm = MCD_LEFT;
 } }
 /*---------------------------------------------------------------------------*/
-void tmDumpDeqs()             /* dump all deqs info to debug memory problems */
-{
-  qfile   *qf = QfsNew("~/.micro7.dump",  NULL);
-  FILE *dumpf = fopen(qf->full_name.cStr(),"w");
-  if   (dumpf == NULL)                   return;
-  char *base = deq0_for_debug->dend;
-  deq  *d = deq0_for_debug;
-  const char *fname;
-  fprintf(dumpf, "dbeg(+x) dend(+x) dextra dtyp/txt-info\n");
-//                1234567+ 1234567+ 1234567 T txt-file-info
-  do {
-    fprintf(dumpf, "%07X%c ", cpdiff(d->dbeg,base), d->dbext?'<':' ');
-    fprintf(dumpf, "%07X%c ", cpdiff(d->dend,base), d->deext?'>':' ');
-    fprintf(dumpf, "%07X %c",       (int)d->dextra, d->dtyp);
-    if (d->dtyp == DT_TEXT) {
-      fname = d->owner->file ? d->owner->file->full_name.cStr() : "NULL";
-      fprintf(dumpf, " %04x:%s", d->owner->txstat,                fname);
-    }
-    fprintf(dumpf,"\n"); d  =        d->dnext;
-  } while               (d != deq0_for_debug);
-// - - - - - - - - - - - - - - - - - - - - - -
-  fprintf(dumpf,"--freedeqs--\n");
-  for (d = DqFreedeqs(); d; d = d->dnext) {
-    fprintf(dumpf, "%07X  ",       cpdiff(d->dbeg,base));
-    fprintf(dumpf, "%07X  ",       cpdiff(d->dend,base));
-    fprintf(dumpf, "%07X %c\n", (int)d->dextra, d->dtyp);
-  }
-  fclose(dumpf); delete qf;
-}
-/*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 void tmDumpList() /* dumps the list of all text objects (for debug purposes) */
 {
   for (txt *tx = texts; tx; tx = tx->txnext) {
@@ -327,9 +298,10 @@ bool tmDoLoad (txt *t)  /*- - - - - - - - - - - - - - - - - - - - - - - - - -*/
       QfsClose(t->file);
     }
     if (oc <  0) return false; // zero result (empty file) is acceptable,
-    if (oc == 1)               // truncated file too (make 'em read-only,
+    if (oc == 1) {             // truncated file too (make 'em read-only,
        t->txstat |= TS_RDONLY; // as won't be possible to save correctly)
-  }
+       QfsMkOutdated(t->file);
+  } }
   bool editable = t->file->writable && !(t->txstat & TS_RDONLY);
   t->txredit = editable ? TXED_YES : TXED_NO;
   t->txstat &= ~TS_CHANGED;     check_MCD(t);  // double-check file type
@@ -633,7 +605,6 @@ int TmCommand (int kcode)
   case TM_LUAA:    twOpenALEStx(); return E_OK;
   case TM_GOBLAH:  twOpenBLAHtx(); return E_OK;
   case TM_TODECK:  twOpenDECKtx(); return E_OK;
-  case TM_LDBG:    tmDumpDeqs  (); return E_OK;
   default:
     return E_NOCOM;
   } return E_OK;

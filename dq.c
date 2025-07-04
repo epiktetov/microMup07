@@ -1,5 +1,5 @@
 /*------------------------------------------------------+----------------------
-// МикроМир07       Деки                                | (c) Epi MG, 2007-2023
+// МикроМир07       Деки                                | (c) Epi MG, 2007-2025
 //------------------------------------------------------+----------------------
 * Original "dq.c" (c) Attic 1989-91
 *                 (c) EpiMG 1997-2001
@@ -32,40 +32,53 @@ CR LF (или только LF). Таким образом, появление с
 #include "qfs.h"
 #include "vip.h"
 #include "dq.h"
+#include <stdio.h>
 
-static deq deq0, *freedeqs = NIL, *gapdeq, *lockdeq;
-static bool DqReserveExt  = TRUE;
-static long tmswap(long req_mem); /* выкидывает заменимое, return: available */
+static deq deq0, *lockdeq = NIL, *gapdeq = NIL;
+static bool DqReserveExt = TRUE;
+static long tmswap(long req_mem, txt *dont_delete);  /* выкидывает заменимое */
 /*---------------------------------------------------------------------------*/
 deq *DqInit(char *membuf, long bufsize)     /* create "anti-deq" that covers */
 {                                           /* memory that other deqs cannot */
-  deq0.dbext = 0; gapdeq = NIL;             /* use (it has reverse beg/end)  */
-  deq0.deext = 0;      deq0.dtyp =    '0';
-  deq0.dprev = &deq0;  deq0.dend = membuf;      deq0.dextra = 0;
-  deq0.dnext = &deq0;  deq0.dbeg = membuf+bufsize; return &deq0;
+  deq0.dbext = 0;                           /* use (it has reverse beg/end)  */
+  deq0.deext = 0;     deq0.dtyp =    '0';
+  deq0.dprev = &deq0; deq0.dend = membuf;      deq0.dextra = 0;
+  deq0.dnext = &deq0; deq0.dbeg = membuf+bufsize; return &deq0;
 }
-deq *DqFreedeqs() { return freedeqs; } /* get freedeqs list (for debug only) */
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 deq *DqNew (short typ, short bext, short eext, txt *town)
 {
-  deq *d; if (freedeqs) { d = freedeqs; freedeqs = d->dnext; }
-          else            d = (deq*)xmalloc(sizeof(deq));
-  deq *dn = deq0.dprev;
-  d->dprev = dn;
-  dn->dnext = d;   d->owner = town; d->dtyp  = typ;
+  deq *d = (deq*)xmalloc(sizeof(deq));
+  deq *dp = deq0.dprev;
+  d->dprev = dp;
+  dp->dnext = d;   d->owner = town; d->dtyp  = typ;
   d->dnext = &deq0; deq0.dprev = d; d->dbext = bext;
-  d->dbeg = d->dend = dn->dend;     d->deext = eext; return d;
+  d->dbeg = d->dend = dp->dend;     d->deext = eext; return d;
 }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 bool DqDel (deq *d)
 {
-  if (d == lockdeq) return FALSE;
-  else {
-    (d->dnext)->dprev = d->dprev;
-    (d->dprev)->dnext = d->dnext;
-    if (d == gapdeq) gapdeq = d->dprev;
-    d->dnext = freedeqs;  freedeqs = d; return TRUE;
-} }
+  deq *dn = d->dnext; if (d == lockdeq) return FALSE;
+  deq *dp = d->dprev;
+  if (debugDQ) { fprintf(stderr,"DqDel(dtyp:%c)\n",d->dtyp); DqPrintDeqs(); }
+  //
+  // If surrounding deqs are not expandable toward the space being freed by deq
+  // deletion, move one of them to close the emerging gap (but don't move deq0)
+  //
+  if (dn->deext == 0 && dp->dbext == 0) {
+    long delta = cpdiff(dp->dend, dn->dbeg) & (~1);
+    if (dn != &deq0) {
+      lblkmov(dn->dbeg, dn->dbeg - delta, DqLen(dn)); dn->dbeg -= delta;
+                                                      dn->dend -= delta;
+    }
+    else if (dp != &deq0) {
+      lblkmov(dp->dbeg, dp->dbeg + delta, DqLen(dp)); dp->dbeg += delta;
+                                                      dp->dend += delta;
+  } }
+  dn->dprev = dp;   xfree(d);
+  dp->dnext = dn;
+  if (debugDQ) DqPrintDeqs(); return TRUE;
+}
 /*---------------------------------------------------------------------------*/
 long DqFree()        /* calculate total free memory in deqs, if DqReserveExt */
 {                    /* => do not consider memory under extents to be "free" */
@@ -83,28 +96,20 @@ long DqFree()        /* calculate total free memory in deqs, if DqReserveExt */
   return total;
 }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-#include <stdio.h>
 void DqPrintDeqs()
 {
-  long gap, len;
-  deq *d;
+  long gap;
   if (deq0.dnext != &deq0) {
     gap = cpdiff(deq0.dnext->dbeg, deq0.dend);
     if (gap > 0) fprintf(stderr, "%ld-", gap);
   }
-  for (d = deq0.dnext; d != &deq0; d = d->dnext) {
+  for (deq *d = deq0.dnext; d != &deq0; d = d->dnext) {
     fprintf(stderr, "%c%c", d->dbext? '{' : '[', d->dtyp);
          if (d == lockdeq) fprintf(stderr, "*");
     else if (d ==  gapdeq) fprintf(stderr, "+");
-    len = DqLen(d);
-         if (len > 1048576) fprintf(stderr, "%.1fM", (double)len/1048576);
-    else if (len > 1024)    fprintf(stderr, "%.1fk", (double)len/1024);
-    else                    fprintf(stderr, "%ld",           len);
-    fprintf(stderr, "%c", d->deext ? '}' : ']');
-    gap = cpdiff(d->dnext->dbeg, d->dend);
-         if (gap > 1048576) fprintf(stderr, "-%.1fM-", (double)gap/1048576);
-    else if (gap > 1024)    fprintf(stderr, "-%.1fk-", (double)gap/1024);
-    else if (gap > 0)       fprintf(stderr, "-%ld-",           gap);
+    fprintf(stderr, "%ld%c", DqLen(d), d->deext ? '}' : ']');
+    gap =      cpdiff(d->dnext->dbeg, d->dend);
+    if (gap > 0) fprintf(stderr, "-%ld-", gap);
   }
   fprintf(stderr, "\n");
 }
@@ -124,10 +129,9 @@ void extgap (deq *d, long len, bool move_previous)
   if (d1st->deext > len) len = d1st->deext;
   if (d2nd->dbext > len) len = d2nd->dbext;
  /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-  if (DqFree() < len && tmswap(len) < len) { /* Если нет места: swap smthng */
-    DqReserveExt = FALSE;                    /* still fail => ignore extent */
+  if (DqFree() < len && tmswap(len,NIL) < len) {  /* нет места: swap smthng */
+    DqReserveExt = FALSE;
     if (DqFree() < len) {
-      tmDumpDeqs();
       vipError( "Нет памяти (out ot memory)"); exc(E_NOMEM);
   } }
   for (delta = deq0.dextra, d = deq0.dnext; d != d2nd; d = d->dnext) {
@@ -258,17 +262,25 @@ int DqLoad (deq *d, qfile *f, long size)
 {
   long actual_size;  int rc = 2; DqEmpt(d);
   long mem_available = DqFree();
-  if (mem_available < size && (mem_available = tmswap(size)) < size) {
-    vipFileTooBigError(f, size); if (DT_IsBIN(d->dtyp)) return -1;
-    size = mem_available - MAXLUP - MAXLPAC;               rc = 1;
-  }
-  extgap (d, size+10, FALSE); actual_size = QfsRead(f, size, d->dbeg);
-  if (actual_size < 0) return -2;
-  else {
-    char *p = d->dbeg + actual_size;
-    if (p[-1] != LF) *p++ = LF; 
-    if (rc == 1) p = scpy("«...»\n",p); d->dend = p; return rc;
-} }
+  if (mem_available < size) {           // not enough memory: try to free some,
+    txt               *town = d->owner; // making sure to not erase descriptor
+    mem_available = tmswap(size, town); // of the text we're asked to load now
+    if (mem_available < size) {
+      if (DT_IsBIN(d->dtyp) || !town) return -1;
+      vipFileTooBigError(f,size,town);
+      size =  mem_available - UBUFSIZ;   rc = 1;
+  } }
+                 extgap(d, size+10, FALSE); // kind of hack - extending gap at
+  actual_size = QfsRead(f, size,  d->dbeg); // non-extendable side of (txdstk)
+  if (actual_size < 0)  return -2;          // deq before reading, then moving
+  char *p = d->dbeg + actual_size;          // content to its final position
+  if (p[-1] != LF)         *p++ = LF;
+  if (rc == 1) p = scpy("«...»\n",p); d->dend = p;
+  if (debugDQ)         DqPrintDeqs();
+  long delta = cpdiff(d->dnext->dbeg, d->dend);
+  lblkmov(d->dbeg, d->dbeg + delta,  DqLen(d)); d->dbeg += delta;
+                                                d->dend += delta; return rc;
+}
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 bool DqSave (deq *d, qfile *f)
 {                               
@@ -308,8 +320,10 @@ static short mem_swap_rules[] =
   TS_BUSY|TS_FILE|TS_UNDO|TS_CHANGED,           S_SFILE|S_EFILE, 0
 };
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-long tmswap (long required)
+long tmswap (long required, txt *dont_delete)
 {
+  if (debugDQ) { fprintf(stderr,"tmswap(required=%ld)\n",required);
+                                                     DqPrintDeqs(); }
   short *pcode, mask, lrum, op; long available;
   txt *t, *tm;
   for (pcode = mem_swap_rules; (mask = *pcode++); pcode++) {
@@ -323,7 +337,8 @@ long tmswap (long required)
     else for (;;) {
       for (t = texts, tm = NIL, lrum = 0; t; t = t->txnext) {
         if ((t->txstat & TS_DqSWAP) == mask && t->txlructr > lrum) {
-          tm = t; lrum = t->txlructr;
+          if ((op & S_EDESC) && t == dont_delete) continue;
+          tm = t;                       lrum = t->txlructr;
       } }
       if (tm == NIL) break;  /* самого подходящего не нашлось */
    /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/

@@ -220,7 +220,7 @@ int tmGrep (int kcode)
 static void append_disrstk_item (qfile *file, long ypos)
 {
   QString fn = QString("%1:%2:").arg(file->full_name).arg(ypos);
-  TxIL(Ttxt,(char*)fn.cStr(),fn.length());  Ty++;  TxDown(Ttxt);
+  TxTIL(Ttxt, Lebuf, qstr2tcs(fn, Lebuf));         TxDown(Ttxt);
 }
 int tmShowDirst (void) // show dirstack = history of files entered by Esc,Down
 {                      //  (or equivalent) commands in the current text/window
@@ -228,6 +228,15 @@ int tmShowDirst (void) // show dirstack = history of files entered by Esc,Down
   wnd *Cwnd = Twnd;                         if (shelltext(TM_HFORK)) return -1;
   dirstk   *pds   = Cwnd->dirsp; append_disrstk_item(Ctxt->file, Ctxt->vp_cty);
   while ((--pds) >= Cwnd->stack) append_disrstk_item( pds->file,     pds->dsy);
+//
+  TxIL(Ttxt, afbuf,0); // show info for loaded texts, mostly for debug purposes
+  TxDown(Ttxt);        //
+  for (txt *t = texts; t; t = t->txnext) {                  long size = -1;
+    if (t->txustk && t->txdstk) size = DqLen(t->txustk) + DqLen(t->txdstk);
+    QString       tdesc  = QString::asprintf("%04x%12d ", t->txstat, size);
+    if (t->file)  tdesc += t->file->full_name;
+    TxTIL(Ttxt, Lebuf, qstr2tcs(tdesc,Lebuf)); TxDown(Ttxt);
+  }
   return 0;
 }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
