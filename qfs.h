@@ -1,5 +1,5 @@
 /*------------------------------------------------------+----------------------
-// МикроМир07           Qt-based File System            | (c) Epi MG, 2007-2025
+// МикроМир07           Qt-based File System            | (c) Epi MG, 2007-2026
 //------------------------------------------------------+--------------------*/
 #ifndef QFS_H_INCLUDED
 #define QFS_H_INCLUDED
@@ -57,7 +57,7 @@ void QfsMkOutdated (qfile *file);
 void QfsUpdateInfo (qfile *file);
 void QfsChDir      (qfile *file);     /* change current dir to file location */
 /*---------------------------------------------------------------------------*/
-#define QfsSHORT_NAME_MAX 20    /* максимальная длина "короткого" имени окна */
+#define QfsSHORT_NAME_MAX 32    /* максимальная длина "короткого" имени окна */
 QString QfsShortName   (qfile *file);
 QString QfsShortDirName(qfile *file);
 QString QfsModDateText(QFileInfo Qi);

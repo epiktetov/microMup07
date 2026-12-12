@@ -1,5 +1,5 @@
 //------------------------------------------------------+----------------------
-// МикроМир07           Qt-based File System            | (c) Epi MG, 2007-2025
+// МикроМир07           Qt-based File System            | (c) Epi MG, 2007-2026
 //------------------------------------------------------+----------------------
 #include <QString>
 #include "mic.h"
@@ -197,7 +197,7 @@ static QString QfsShorten (QString& name_to_shorten)
   while (it.hasPrevious()) {
     part = it.previous();
          if (name.isEmpty()) name = part;
-    else if (name.length() + part.length() > QfsSHORT_NAME_MAX) break;
+    else if (name.length() + part.length() >= QfsSHORT_NAME_MAX) break;
     else     name.push_front(part + QChar('/'));
   }
   return name;

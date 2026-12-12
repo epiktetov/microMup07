@@ -5,12 +5,7 @@ CONFIG += release
 #                                platform-dependent location of the Lua library
 macx {
   INCLUDEPATH += /opt/local/include # for Lua
-  equals(QT_ARCH, x86_64) {
-    LIBS += /opt/local/lib/liblua-x64.a
-  } else:equals(QT_ARCH, arm64) {
-    LIBS += /opt/local/lib/liblua.a
-  }
-  LIBS += -framework Cocoa
+  LIBS += /opt/local/lib/liblua.a -framework Cocoa
 } else:unix {
   INCLUDEPATH += /usr/include/lua5.2
   LIBS += -l:liblua5.2.a -ldl
@@ -28,7 +23,9 @@ macx {
 # QMAKE_MAC_SDK            = macosx10.11
 # QMAKE_MACOSX_DEPLOYMENT_TARGET = 10.11
   CONFIG += sdk_no_version_check warn_off
-}
+  lessThan(QT_MAJOR_VERSION,6) {
+    QMAKE_LIBS_OPENGL=-framework OpenGL
+} }
 QMAKE_CFLAGS   += -std=c99
 !win32:DEFINES += UNIX
 # - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

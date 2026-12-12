@@ -19,14 +19,13 @@ extern "C" {
 #include "tx.h"
 #include "ud.h"
 }
-static deq *deq0_for_debug = NULL;
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
-void tmInitialize (void)
-{                            long memsize;
-  char   *membuf = MemInit     (&memsize);
-  deq0_for_debug = DqInit(membuf,memsize);
+void tmInitialize(void)                /* Initialize everything and then run */
+{                       long memsize;  /* an auto and configured Lua scripts */
+  char  *membuf = MemInit (&memsize);
+  DqInit(membuf,            memsize);
   TxInit();
-  TeInit(); LeStart(); clipStart(); luasInit();
+  TeInit();  LeStart();  clipStart();  luasInit();
 }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 static long extract_ipos (QString param, QString& filename)
