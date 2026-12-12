@@ -1,5 +1,5 @@
 /*------------------------------------------------------+----------------------
-// МикроМир07          Embedded Lua scripting           | (c) Epi MG, 2011-2025
+// МикроМир07          Embedded Lua scripting           | (c) Epi MG, 2011-2026
 //------------------------------------------------------+--------------------*/
 #include <QRegExp>
 #include "mim.h"
@@ -83,7 +83,7 @@ static int luasReGRepl (lua_State *L)
   luRegExp *Re = (luRegExp*)luaL_checkudata(L,1,"re");
   QString str = Utf8(luaL_checkstring(L,2));
   QString tos = Utf8(luaL_checkstring(L,3));
-  luaP_pushstring(str.replace(*(Re->re), tos).uStr()); return 1;
+  luaP_pushstring(qxReplace(str,*(Re->re),tos).uStr()); return 1;
 }
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 luaL_Reg luReMetaFuncs[] =

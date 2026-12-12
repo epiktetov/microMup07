@@ -1,5 +1,5 @@
 //------------------------------------------------------+----------------------
-// МикроМир07   Main Frame + Application Data + ScTwin  | (c) Epi MG, 2004-2025
+// МикроМир07   Main Frame + Application Data + ScTwin  | (c) Epi MG, 2004-2026
 //------------------------------------------------------+----------------------
 #include <QApplication>
 #include <QAction>
@@ -29,6 +29,11 @@ static QString MimVersion()
 {
   return Utf8("µMup07 version %1 (" QtPLATF ")").arg(microVERSION);
 }
+#if QT_VERSION >= 0x060000
+typedef float qxHSV; // QColor::getHsvF() etc take float* in Qt6
+#else
+typedef qreal qxHSV;
+#endif
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 int  dosEOL = 0;   /* Настраиваемые параметры: - DOS(1)/unix(2)/mixed(0) EOL */
 int debugDQ = 0;   /* - debug DQ memory allocation (used in dq.c file)       */
@@ -255,12 +260,46 @@ MiFrame::~MiFrame() //- - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void MiFrame::makeFonts() // makes textFont and boldFont from MiApp_defaultFont
 {
   textFont = QFont(MiApp_defaultFont, MiApp_defFontSize);
-#if QT_VERSION >= 0x040700
+#if QT_VERSION >= 0x040700 && QT_VERSION < 0x060000
   textFont.setStyleHint(QFont::AnyStyle, QFont::ForceIntegerMetrics);
 #endif                        //                ^
   boldFont = QFont(textFont); // Older Qt versions ALWAYS used integer metrics;
   boldFont.setBold(true);     // sub-pixel glyphs may look better, but MicroMir
-}                             // cannot handle them correctly: cursor position?
+                              // cannot handle them correctly: cursor position?
+#if QT_VERSION >= 0x050B00
+// Qt6 has no ForceIntegerMetrics, so glyph advances are fractional (Menlo 12pt
+// is 7.2188px), and text drifts off the integer character grid within a single
+// drawText() call; fix by making every advance integer (adding letter spacing,
+// may be negative) = rounded "X" width minus real width (no-op if already int)
+//
+  qreal adv = QFontMetricsF(textFont).horizontalAdvance(QChar('X'));
+  qreal adW = qRound(adv);
+  textFont.setLetterSpacing(QFont::AbsoluteSpacing, adW - adv);
+  adv =  QFontMetricsF(boldFont).horizontalAdvance(QChar('X'));
+  boldFont.setLetterSpacing(QFont::AbsoluteSpacing, adW - adv);
+#endif
+  glyphFit[0].clear(); // glyphFit[bold ? 1 : 0] = glyphs that still do not fit
+  glyphFit[1].clear(); // (fallback fonts, etc) are drawn one by one - see next
+}                      // function, called from MiScTwin::Text(...QString text)
+//- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+bool MiFrame::glyphFitsCell (bool bold, QChar c)
+{
+  QByteArray& fit = glyphFit[bold ? 1 : 0];
+  if (fit.isEmpty())  fit.fill(0, 0x10000);
+  char &f = fit.data()[c.unicode()];
+  if (f == 0) {
+    const QFont& font = bold ? boldFont : textFont;
+    QFontMetricsF fm(font);
+#if QT_VERSION >= 0x050B00
+    qreal cell = fm.horizontalAdvance(QString(QChar('X'))),
+          adv  = fm.horizontalAdvance(QString(c));
+#else
+    qreal cell = fm.width(QString(QChar('X'))), adv = fm.width(QString(c));
+#endif
+    f = (qAbs(adv - cell) < 0.01) ? 1 : 2;
+  }
+  return f == 1;
+}
 //-----------------------------------------------------------------------------
 #define MiFrameOPEN_XXX(XXX,XXXtext,getMETHOD)                        \
 void MiFrame::Open##XXX()                                             \
@@ -532,8 +571,8 @@ void MiScTwin::SetGradient(const QString gradient)
   QRegExp prim("([^/;,]+)(?:/([^/;,]+))?");
   QRegExp grad("([0-9.]+)(?:-([0-9.]+))?");
   QRegExp kvpair   ("([^:;,]+):([^:;,]+)");
-  QStringList opts = gradient.split(QRegExp("\\s*(,|;|\\n)\\s*"),
-                                    QString::SkipEmptyParts    );
+  QStringList opts = qxSplit(gradient, QRegExp("\\s*(,|;|\\n)\\s*"),
+                                             /* skipEmpty: */ true);
   bgColor = colorWinBgnd;
   gradStart = 0.00;
   gradStop  = 0.25;
@@ -607,7 +646,7 @@ void MiScTwin::UpdateGradientPixmap()
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void MiScTwin::UpdatePrimeColors()          // Calculate "tab" color  (used for
 {                                           // TAB mark and non-printable chars
-  qreal H,S,V; gradColor.getHsvF(&H,&S,&V); // before space, and for info text)
+  qxHSV H,S,V; gradColor.getHsvF(&H,&S,&V); // before space, and for info text)
   if (H < 0) { tabColor = colorDarkWheat;   // && "key" color (that is used for
                keyColor = colorDarkBrown; } // keywords and bold text)
   else {
@@ -623,7 +662,11 @@ void MiScTwin::UpdateMetrics()          // NOTE: assuming fixed-width font with
   QFontMetrics fm(mf->getTextFont());
   fontBaseline = fm.ascent();
   fontHeight = fm.height()-1; // Qt height always equal to ascent()+descent()+1
+#if QT_VERSION >= 0x050B00
+  fontWidth  = fm.horizontalAdvance("X");
+#else
   fontWidth  = fm.width("X");
+#endif
   fontHeight += MiApp_fontAdjOver;  fontBaseline += MiApp_fontAdjOver;
   fontHeight += MiApp_fontAdjUnder; info.vpResize();  diag.vpResize();
 }
@@ -665,15 +708,24 @@ void MiScTwin::Scroll (int srcx, int ty, int width, int height, int dy)
 //-----------------------------------------------------------------------------
 void MiScTwin::paintEvent (QPaintEvent *ev) // main PaintEvent (called from Qt)
 {
-  QPainter dc(this);                            QVector<QRect> rlist;
-  QRegion paintArea = ev->region();             QVector<QRect>::iterator it;
-  QRegion textArea(mimTxtLEFT, mimTxtTOP, Tw2qtW(vp->wsw), Th2qtH(vp->wsh));
-  QRegion border   = paintArea.subtracted (textArea);
-  for (rlist = border.rects(), it  = rlist.begin(); it != rlist.end(); ++it)
+  QRegion paintArea = ev->region();                    QPainter dc(this);
+  QRegion textArea(mimTxtLEFT,mimTxtTOP,Tw2qtW(vp->wsw),Th2qtH(vp->wsh));
+  QRegion border = paintArea.subtracted(textArea);
+#if QT_VERSION >= 0x050800
+  for (QRegion::const_iterator it = border.begin(); it != border.end(); ++it)
+#else
+  QVector<QRect> rlist = border.rects();
+  for (QVector<QRect>::iterator = rlist.begin(); it != rlist.end(); ++it)
+#endif
     Erase(dc, *it);
-
-  QRegion text2upd = paintArea.intersected(textArea);
-  for (rlist = text2upd.rects(), it  = rlist.begin(); it != rlist.end(); ++it)
+//
+  QRegion text2up = paintArea.intersected(textArea);
+#if QT_VERSION >= 0x050800
+  for (QRegion::const_iterator it = text2up.begin(); it != text2up.end(); ++it)
+#else
+  rlist = text2up.rects();
+  for (it = rlist.begin(); it != rlist.end(); ++it)
+#endif
     vipRepaint(vp, dc, this, Qx2txX(it->left()), Qx2txX(it->right()),
                              Qy2txY(it->top()),  Qy2txY(it->bottom()));
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
@@ -710,7 +762,7 @@ void MiScTwin::paintEvent (QPaintEvent *ev) // main PaintEvent (called from Qt)
     dc.drawRect(vppBar.left()-1, N + mimBORDER, mimVpPOSBAR+1, mimVpPOSBAR+1);
 } }
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-void MiScTwin::Erase (QPainter& dc, QRect& rect)
+void MiScTwin::Erase (QPainter& dc, const QRect& rect)
 {
   int ymax = rect.y() + rect.height();
   for (int y = rect.top(); y < ymax; y += fontHeight) {
@@ -805,9 +857,15 @@ void MiScTwin::Text (QPainter& dc, int x, int y, int attr, QString text)
 # define MiTEXT_AT(x) Tx2qtX(x)-1 //
 #else                             // With "raster" graphics system text painted
 # define MiTEXT_AT(x) Tx2qtX(x)   // 1 pixel to the right of requested position
-#endif                            //                           (fixed in 4.8.0)
-  dc.drawText(MiTEXT_AT(x), Ty2qtY(y)+fontBaseline, text);
-}
+#endif                            //
+  int Y = Ty2qtY(y)+fontBaseline, i, j; // runs of glyphs that fit the cell are
+  bool  bold = ((attr & AT_BOLD) != 0); // drawn as string, others - one by one
+  for (i = 0; i < len; i = j) {
+    for (j = i; j < len && mf->glyphFitsCell(bold, text[j]); j++) ;
+    if (j > i)
+           dc.drawText(MiTEXT_AT(x+i), Y, text.mid(i, j-i));
+    else { dc.drawText(MiTEXT_AT(x+i), Y, QString(text[i])); j++; }
+} }
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
 void MiScTwin::Text (QPainter& dc, int x, int y, tchar *tp, int len)
 {
@@ -915,8 +973,18 @@ void MiScTwin::mousePressEvent (QMouseEvent *ev)  // silently ignore 1st click,
 } }
 void MiScTwin::wheelEvent (QWheelEvent *ev)
 {
-  if (ev->orientation() == Qt::Vertical) { stopTimer();
+#if QT_VERSION >= 0x050000 // orientation()/delta() gone in Qt6
+  QPoint ad = ev->angleDelta();
+  bool isVertical = (ad.y() != 0 && my_abs(ad.y()) >= my_abs(ad.x()));
+#else
+  bool isVertical = (ev->orientation() == Qt::Vertical);
+#endif
+  if (isVertical) { stopTimer();
+#if QT_VERSION >= 0x050000
+    int delta = ad.y();
+#else
     int delta = ev->delta();
+#endif
     int steps = my_abs(delta)/120; KbCount = steps ? steps : 1;
     static quint64 prev_event = 0;
            quint64 now = pgtime();
@@ -962,24 +1030,26 @@ void MiInfoWin::paintEvent (QPaintEvent *)
     tchar tc = 0, *textln;
     if (TxSetY(sctw->vp->wtext, sctw->vp->wty+sctw->vp->cy)) {
       textln = TxInfo(sctw->vp, sctw->vp->wty+sctw->vp->cy, &dx);
-      tc = textln[sctw->vp->wtx+sctw->vp->cx]; // ^
-    }                                          // assuming end of textln string
-    info.sprintf("U+%X",(uint)(tc & AT_CHAR)); // cleared with spaces after EOL
+      tc = textln[sctw->vp->wtx+sctw->vp->cx];
+    }
+    info = QString::asprintf("U+%X",(uint)(tc & AT_CHAR));
     dc.drawText(sctw->Tx2qtX(0), Y, info);
   }
-  else if (BlockXYsize(&dx ,&dy)) { info.sprintf ("%dx%d",      dx,   dy);
-                                    dc.drawText(sctw->Tx2qtX(0), Y, info); }
+  else if (BlockXYsize(&dx ,&dy)) { info = QString::asprintf("%dx%d",dx,dy);
+                                    dc.drawText(sctw->Tx2qtX(0),   Y, info); }
   else if (MiApp_timeDELAYS &&
-     (dx = (int)(pgtime()-last_MiCmd_time)) > 1) { info.sprintf("%4dms", dx);
-                                       dc.drawText(sctw->Tx2qtX(0), Y, info); }
+     (dx = (int)(pgtime()-last_MiCmd_time)) > 1) {
+        info = QString::asprintf("%4dms", dx);
+        dc.drawText(sctw->Tx2qtX(0), Y, info);
+  }
   else { wnd *vp = sctw->vp;
     dy = int((vp == Twnd) ? Ty : vp->cty) + 1;
     if (infoType == MitLINE_POSXY) {
-      info.sprintf("%d:%d", (vp == Twnd ? Tx : vp->ctx) + 1, dy);
+      info = QString::asprintf("%d:%d", (vp==Twnd ? Tx : vp->ctx)+1, dy);
       dx = 8 - info.size();                   if (dx < 0) dx = 0;
       dc.drawText(sctw->Tx2qtX(dx) + sctw->fontWidth/2, Y, info);
     }
-    else { info.sprintf("%8d", dy);
+    else { info = QString::asprintf("%8d", dy);
       if (vp->wtext && 0 < vp->wtext->clang && vp->wtext->clang < CLangMAX) {
         int *Synts, numSynts;
         if (ShowBrakts == 2 && TxSetY(vp->wtext, vp->wty + vp->cy))
@@ -1015,9 +1085,9 @@ void MiDiagWin::update (QString text, int t)
 {
   QPalette pal(palette()); // change background, preserve other attributes
   switch (t & AT_BG_CLR) { //
-  case AT_BG_RED: pal.setColor(QPalette::Background, colorLightRed);   break;
-  case         0: pal.setColor(QPalette::Background, colorLightBrown); break;
-  default:        pal.setColor(QPalette::Background, colorLightGreen); break;
+  case AT_BG_RED: pal.setColor(QPalette::Window, colorLightRed);   break;
+  case         0: pal.setColor(QPalette::Window, colorLightBrown); break;
+  default:        pal.setColor(QPalette::Window, colorLightGreen); break;
   }
   setPalette(pal); displayText = text; repaint();
 }
@@ -1032,8 +1102,7 @@ static void myParseKeyMap() // parse QString MiApp_keyMaps -> QMap MiApp_keyMap
 {
   QRegExp kvpair("(\\S+)\\s*=\\s*(\\S+)");
   QRegExp hexval("0x([0-9a-fA-F]+)");
-  QStringList maps = MiApp_keyMaps.split(QRegExp("\\s*(,|;|\\n)\\s*"),
-                                         QString::SkipEmptyParts);
+  QStringList maps = qxSplit(MiApp_keyMaps, QRegExp("\\s*(,|;|\\n)\\s*"), true);
   MiApp_keyMap.clear();
   for (QStringList::iterator it = maps.begin(); it != maps.end(); it++) {
     if (kvpair.exactMatch(*it)) {

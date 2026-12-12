@@ -1,5 +1,5 @@
 //------------------------------------------------------+----------------------
-// МикроМир07           Text & Window Manager           | (c) Epi MG, 2004-2025
+// МикроМир07           Text & Window Manager           | (c) Epi MG, 2004-2026
 //------------------------------------------------------+----------------------
 #include <QCoreApplication> // need QCoreApplication::arguments
 #include <QRegExp>
@@ -485,7 +485,7 @@ static void tmFnewSearchIncs (QString foundName)
 #endif
     for (it = incList.constBegin(); it != incList.constEnd(); it++)
 #if (QT_VERSION >= 0x040500)
-      searchList.append(it->split(QRegExp(",\\s*")));
+      searchList.append(qxSplit(*it, QRegExp(",\\s*")));
 #else
       { QStringList subList = it->split(QRegExp(",\\s*"));
         QStringList::const_iterator st;

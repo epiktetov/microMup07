@@ -5,7 +5,12 @@ CONFIG += release
 #                                platform-dependent location of the Lua library
 macx {
   INCLUDEPATH += /opt/local/include # for Lua
-  LIBS += /opt/local/lib/liblua.a -framework Cocoa
+  equals(QT_ARCH, x86_64) {
+    LIBS += /opt/local/lib/liblua-x64.a
+  } else:equals(QT_ARCH, arm64) {
+    LIBS += /opt/local/lib/liblua.a
+  }
+  LIBS += -framework Cocoa
 } else:unix {
   INCLUDEPATH += /usr/include/lua5.2
   LIBS += -l:liblua5.2.a -ldl
@@ -31,6 +36,7 @@ HEADERS += micro.keys mic.h mim.h   ccd.h   qfs.h   twm.h   clip.h   synt.h
 SOURCES +=                  mim.cpp ccd.cpp qfs.cpp twm.cpp clip.cpp synt.cpp
 HEADERS += macs.h
 macx:OBJECTIVE_SOURCES += macs.mm
+HEADERS += qtcompat.h
 HEADERS += unix.h   luas.h   vip.h   te.h le.h tx.h dq.h ud.h
 SOURCES += unix.cpp luas.cpp vip.cpp te.c le.c tx.c dq.c ud.c rt.c
 DEPENDPATH += .
@@ -41,6 +47,9 @@ win32:RC_FILE = qtmim.rc
 # - - - - - - - - - - - - - - - -
 greaterThan(QT_MAJOR_VERSION,4) {
   QT += widgets
+}
+greaterThan(QT_MAJOR_VERSION,5) {
+  QT += core5compat # QRegExp (semantics also exposed to Lua scripts)
 }
 version.target = version.h
 version.depends = .git $$HEADERS $$SOURCES

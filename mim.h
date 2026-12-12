@@ -1,5 +1,5 @@
 //------------------------------------------------------+----------------------
-// МикроМир07 Main Header + Scrollable/Gradient Window  | (c) Epi MG, 2004-2022
+// МикроМир07 Main Header + Scrollable/Gradient Window  | (c) Epi MG, 2004-2026
 //------------------------------------------------------+----------------------
 #ifndef MIM_H_INCLUDED
 #define MIM_H_INCLUDED
@@ -8,6 +8,7 @@
 #include <QMainWindow>
 #include <QDialog>
 #include <QWidget>
+#include "qtcompat.h"
 class MiScTwin;
 class QLabel;
 class QMessageBox; class QSpinBox;
@@ -40,7 +41,9 @@ public:    MiFrame(MiFrame *base); MiScTwin *NewScTwin(wnd *vp,MiScTwin *base);
   void updateWinTitle(void);
   const QFont& getTextFont() const { return textFont; }
   const QFont& getBoldFont() const { return boldFont; }
-protected:
+  bool glyphFitsCell(bool bold, QChar c);
+protected:                // ^ false if glyph width != fontWidth for the char
+  QByteArray glyphFit[2]; // cache for glyphFitsCell (0=unknown, 1=yes, 2=no)
   void makeFonts(); // makes textFont and boldFont from MiApp_defaultFont etc
 public slots:
   void OpenFile();  void SaveAs (); void Preferences();
@@ -149,7 +152,7 @@ public:
   int Tsh2qtHb(int ty) const { return mimTxtTOP + mimTxtBOTTOM + Th2qtH(ty); }
 //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
   void paintEvent(QPaintEvent *ev);                  // Qt coords, whole widget
-  void Erase(QPainter& dc, QRect& rect);             // text coords / area only
+  void Erase(QPainter& dc, const QRect& rect);       // text coords / area only
   void Erase(QPainter& dc, int tx, int ty, int len); //
   void Text (QPainter& dc, int tx, int ty, int tattr, QString text);
   void Text (QPainter& dc, int tx, int ty, tchar *tp, int len);

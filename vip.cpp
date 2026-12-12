@@ -1,5 +1,5 @@
 //------------------------------------------------------+----------------------
-// МикроМир07 ViewPort (interface Qt/C++ • legacy code) | (c) Epi MG, 2006-2025
+// МикроМир07 ViewPort (interface Qt/C++ • legacy code) | (c) Epi MG, 2006-2026
 //------------------------------------------------------+----------------------
 #include <QApplication>
 #include <QPainter>
@@ -464,11 +464,11 @@ inline int vipDoFind (QString line, int st_len, int from_pos, bool backward)
     int from = my_min(from_pos-st_len, 0); // negative, from end of the string
     if (find_Mode & LeARG_STANDARD) 
          return line.lastIndexOf(Qsstr, from-1, cs);
-    else return line.lastIndexOf(Qspre, from-1);
+    else return Qspre.lastIndexIn(line, from-1);
   }
   else {
     if (find_Mode & LeARG_STANDARD) return line.indexOf(Qsstr, from_pos, cs);
-    else                            return line.indexOf(Qspre, from_pos);
+    else                            return Qspre.indexIn(line, from_pos);
 } }
 int vipFind (char *str, int st_len, int from_pos, bool backward)
 {
@@ -512,7 +512,7 @@ int vipFindReplace (tchar *str, int st_len, int at_pos,  /* "find a replace" */
     QString orig = Qspre.cap(0);
     *st_x0 = at_pos;
     *st_x1 = at_pos + orig.length();
-    return  qstr2tcs (orig.replace(Qspre, Repst), out);
+    return qstr2tcs (qxReplace(orig, Qspre, Repst), out);
 } }
 /*- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -*/
 int vipConvert (tchar *str, int str_len, int cvt_type, tchar *out)
@@ -599,7 +599,7 @@ void vipErrEvent (int /*E_code*/)
 /*---------------------------------------------------------------------------*/
 QString vipQstrX (QString str)                /* currently not used anywhere */
 {
-  QString Xstr; Xstr.sprintf("[%d]'", str.length());
+  QString Xstr = QString::asprintf("[%d]'", str.length());
   for (int i = 0; i < str.length(); i++)
     if (str.at(i).unicode() < ' ') 
          Xstr += QString("^")+QChar(str.at(i).unicode()+'@');
@@ -609,7 +609,7 @@ QString vipQstrX (QString str)                /* currently not used anywhere */
 QString tcs2qstr (tchar *tcs, int len)
 {
   QChar tbuf_tmp[MAXLPAC];
-  for (int i = 0; i < len; i++) tbuf_tmp[i] = int(tcs[i] & AT_CHAR);
+  for (int i = 0; i < len; i++) tbuf_tmp[i] = QChar(int(tcs[i] & AT_CHAR));
   return QString(tbuf_tmp, len);
 }
 int qstr2tcs (QString qstr, tchar *buffer, tchar attr)

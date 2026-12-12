@@ -1,5 +1,5 @@
 /*------------------------------------------------------+----------------------
-// МикроМир07       Shell commands and tmSyncPos        | (c) Epi MG, 2007-2025
+// МикроМир07       Shell commands and tmSyncPos        | (c) Epi MG, 2007-2026
 //------------------------------------------------------+--------------------*/
 #include <QString>        /* Old tm.c (c) Attic 1989-91, (c) EpiMG 1997-2003 */
 #include <QRegExp>
@@ -270,7 +270,8 @@ void tmDirLST (txt *t)             /* load directory listing into given text */
     // unlike the standard 'ls -l' command, the list shows file permissions of
     // the TARGET file (but with first character changed to 'l' for symlinks)
     //
-    line.sprintf("%lc%c%c%c%c%c%c%c%c%c%c%lc%12d %s %lc%ls", ftattr, type,
+    line = QString::asprintf("%lc%c%c%c%c%c%c%c%c%c%c%lc%12d %s %lc%ls",
+         ftattr,                         type,
          attr & QFile::ReadOwner  ? 'r' : '-',
          attr & QFile::WriteOwner ? 'w' : '-',
          attr & QFile::ExeOwner   ? 'x' : '-',
